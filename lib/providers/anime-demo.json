@@ -1,0 +1,178 @@
+[
+  {
+    "id": 16498,
+    "title": {
+      "english": "Attack on Titan",
+      "romaji": "Shingeki no Kyojin",
+      "native": "進撃の巨人"
+    },
+    "coverImage": { "large": "/art/anime16498.jpg" },
+    "siteUrl": "https://anilist.co/anime/16498",
+    "seasonYear": 2013,
+    "episodes": 25,
+    "externalLinks": [
+      {
+        "site": "Crunchyroll",
+        "url": "http://www.crunchyroll.com/attack-on-titan",
+        "type": "STREAMING",
+        "language": null
+      },
+      {
+        "site": "Hulu",
+        "url": "http://www.hulu.com/attack-on-titan",
+        "type": "STREAMING",
+        "language": null
+      },
+      {
+        "site": "Adult Swim",
+        "url": "https://www.adultswim.com/videos/attack-on-titan",
+        "type": "STREAMING",
+        "language": null
+      }
+    ]
+  },
+  {
+    "id": 101922,
+    "title": {
+      "english": "Demon Slayer: Kimetsu no Yaiba",
+      "romaji": "Kimetsu no Yaiba",
+      "native": "鬼滅の刃"
+    },
+    "coverImage": { "large": "/art/anime101922.jpg" },
+    "siteUrl": "https://anilist.co/anime/101922",
+    "seasonYear": 2019,
+    "episodes": 26,
+    "externalLinks": [
+      {
+        "site": "Crunchyroll",
+        "url": "https://www.crunchyroll.com/demon-slayer-kimetsu-no-yaiba",
+        "type": "STREAMING",
+        "language": null
+      },
+      {
+        "site": "Hulu",
+        "url": "https://www.hulu.com/demon-slayer-kimetsu-no-yaiba",
+        "type": "STREAMING",
+        "language": null
+      },
+      {
+        "site": "Netflix",
+        "url": "https://www.netflix.com/title/81091393",
+        "type": "STREAMING",
+        "language": null
+      }
+    ]
+  },
+  {
+    "id": 113415,
+    "title": { "english": "JUJUTSU KAISEN", "romaji": "Jujutsu Kaisen", "native": "呪術廻戦" },
+    "coverImage": { "large": "/art/anime113415.jpg" },
+    "siteUrl": "https://anilist.co/anime/113415",
+    "seasonYear": 2020,
+    "episodes": 24,
+    "externalLinks": [
+      {
+        "site": "Crunchyroll",
+        "url": "https://www.crunchyroll.com/jujutsu-kaisen",
+        "type": "STREAMING",
+        "language": null
+      },
+      {
+        "site": "Netflix",
+        "url": "https://www.netflix.com/title/81278456",
+        "type": "STREAMING",
+        "language": null
+      },
+      {
+        "site": "iQ",
+        "url": "https://www.iq.com/album/igc33vhvex",
+        "type": "STREAMING",
+        "language": null
+      }
+    ]
+  },
+  {
+    "id": 1535,
+    "title": { "english": "Death Note", "romaji": "DEATH NOTE", "native": "DEATH NOTE" },
+    "coverImage": { "large": "/art/anime1535.jpg" },
+    "siteUrl": "https://anilist.co/anime/1535",
+    "seasonYear": 2006,
+    "episodes": 37,
+    "externalLinks": [
+      {
+        "site": "Hulu",
+        "url": "http://www.hulu.com/death-note",
+        "type": "STREAMING",
+        "language": null
+      },
+      {
+        "site": "Netflix",
+        "url": "https://www.netflix.com/title/70204970",
+        "type": "STREAMING",
+        "language": null
+      },
+      {
+        "site": "Tubi TV",
+        "url": "https://tubitv.com/series/1630/death_note",
+        "type": "STREAMING",
+        "language": null
+      }
+    ]
+  },
+  {
+    "id": 21,
+    "title": { "english": "ONE PIECE", "romaji": "ONE PIECE", "native": "ONE PIECE" },
+    "coverImage": { "large": "/art/anime21.jpg" },
+    "siteUrl": "https://anilist.co/anime/21",
+    "seasonYear": 1999,
+    "episodes": null,
+    "externalLinks": [
+      {
+        "site": "Crunchyroll",
+        "url": "http://www.crunchyroll.com/one-piece",
+        "type": "STREAMING",
+        "language": null
+      },
+      {
+        "site": "Hulu",
+        "url": "http://www.hulu.com/one-piece",
+        "type": "STREAMING",
+        "language": null
+      },
+      {
+        "site": "Netflix",
+        "url": "https://www.netflix.com/title/80107103",
+        "type": "STREAMING",
+        "language": null
+      }
+    ]
+  },
+  {
+    "id": 20,
+    "title": { "english": "Naruto", "romaji": "NARUTO", "native": "NARUTO -ナルト-" },
+    "coverImage": { "large": "/art/anime20.jpg" },
+    "siteUrl": "https://anilist.co/anime/20",
+    "seasonYear": 2002,
+    "episodes": 220,
+    "externalLinks": [
+      {
+        "site": "Crunchyroll",
+        "url": "http://www.crunchyroll.com/naruto",
+        "type": "STREAMING",
+        "language": null
+      },
+      {
+        "site": "Hulu",
+        "url": "http://www.hulu.com/naruto",
+        "type": "STREAMING",
+        "language": null
+      },
+      {
+        "site": "Netflix",
+        "url": "https://www.netflix.com/title/70205012",
+        "type": "STREAMING",
+        "language": null
+      }
+    ]
+  }
+]
