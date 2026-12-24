@@ -8,7 +8,7 @@ const audio = (label: string, value: string, selected = false) => ({
   selected,
 })
 type Row = ReturnType<typeof audio> & { disabled?: boolean }
-const fallback = 'Audio languages available inside player'
+const fallback = /^Playback audio is unverified/
 
 async function openMovie(page: Page) {
   await page.route('https://vidbolt.xyz/**', (route) =>
@@ -49,12 +49,16 @@ async function reportTracks(page: Page, options: Row[]) {
 }
 test('unknown audio stays inside each player and subtitles remain separate', async ({ page }) => {
   await openMovie(page)
+  await expect(page.locator('.originalLanguage')).toHaveText('Original language Tamil (தமிழ்)')
   await page.getByRole('button', { name: 'Watch', exact: true }).click()
-  await expect(page.getByText(fallback, { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click()
+  await expect(page.getByText(fallback)).toHaveCount(0)
+  await expect(page.locator('.originalLanguage strong')).toHaveText('Tamil (தமிழ்)')
+  await expect(page.getByRole('group', { name: 'Available Audio Languages' })).toHaveCount(0)
   await page.getByLabel('Preferred subtitles').selectOption('ta')
   await expect(page.locator('iframe')).toHaveAttribute('src', /ds_lang=ta/)
   await page.getByRole('button', { name: 'Try another source' }).click()
-  await expect(page.getByText(fallback, { exact: true })).toBeVisible()
+  await expect(page.getByText(fallback)).toHaveCount(0)
   await expect(page.getByRole('combobox', { name: 'Available Audio Languages' })).toHaveCount(0)
   await page.evaluate(() =>
     window.postMessage(
@@ -62,16 +66,15 @@ test('unknown audio stays inside each player and subtitles remain separate', asy
       location.origin,
     ),
   )
-  await expect(page.getByText(fallback, { exact: true })).toBeVisible()
+  await expect(page.getByText(fallback)).toHaveCount(0)
 })
 test('single confirmed language is shown without a dropdown', async ({ page }) => {
   await openMovie(page)
   await page.getByRole('button', { name: 'Watch', exact: true }).click()
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click()
   await page.getByRole('button', { name: 'Try another source' }).click()
   await reportTracks(page, [audio('English', 'en', true)])
-  await expect(
-    page.getByRole('paragraph').filter({ hasText: 'Available Audio Languages · English' }),
-  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'English', exact: true })).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Available Audio Languages' })).toHaveCount(0)
 })
 test('multilingual audio chooses Tamil and sends track changes to the current frame', async ({
@@ -79,16 +82,17 @@ test('multilingual audio chooses Tamil and sends track changes to the current fr
 }) => {
   await openMovie(page)
   await page.getByRole('button', { name: 'Watch', exact: true }).click()
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click()
   await page.getByRole('button', { name: 'Try another source' }).click()
   const embed = await reportTracks(page, [
     audio('English', 'en', true),
     audio('Tamil', 'tam'),
     { ...audio('Hindi', 'hi'), disabled: true },
   ])
-  const select = page.getByRole('combobox', { name: 'Available Audio Languages' })
-  await expect(select.locator('option')).toHaveText(['English', 'Tamil (தமிழ்)'])
-  await expect(select).toHaveValue('tam')
-  await select.selectOption('en')
+  const select = page.getByRole('group', { name: 'Available Audio Languages' })
+  await expect(select.getByRole('button')).toHaveText(['Tamil (தமிழ்)', 'English'])
+  await expect(select.getByRole('status')).toContainText('Tamil (தமிழ்) requested')
+  await select.getByRole('button', { name: 'English' }).click()
   const result = () =>
     embed.locator('body').evaluate(() => {
       const state = window as unknown as { commands: unknown[]; position: number }
@@ -104,13 +108,14 @@ test('multilingual audio chooses Tamil and sends track changes to the current fr
   await page.getByRole('button', { name: 'Try another source' }).click()
   await expect(select).toHaveCount(0)
   await page.getByRole('button', { name: 'Try another source' }).click()
-  await expect(page.getByText(fallback, { exact: true })).toBeVisible()
+  await expect(page.getByText(fallback)).toHaveCount(0)
   await reportTracks(page, [audio('English', 'en', true), audio('Japanese (Original)', 'ja')])
-  await expect(select).toHaveValue('ja')
+  await expect(select.getByRole('status')).toContainText('Japanese (Original) requested')
 })
 test('withdrawing the last audio track removes stale options', async ({ page }) => {
   await openMovie(page)
   await page.getByRole('button', { name: 'Watch', exact: true }).click()
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click()
   await page.getByRole('button', { name: 'Try another source' }).click()
   const embed = await reportTracks(page, [audio('Tamil', 'ta', true)])
   await embed
@@ -121,26 +126,31 @@ test('withdrawing the last audio track removes stale options', async ({ page }) 
         'http://127.0.0.1:3116',
       ),
     )
-  await expect(page.getByText(fallback, { exact: true })).toBeVisible()
-  await expect(page.getByText(/Available Audio Languages ·/)).toHaveCount(0)
+  await expect(page.getByText(fallback)).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Available Audio Languages' })).toHaveCount(0)
 })
 test('late Tamil audio is prioritized until the viewer makes a choice', async ({ page }) => {
   await openMovie(page)
   await page.getByRole('button', { name: 'Watch', exact: true }).click()
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click()
   await page.getByRole('button', { name: 'Try another source' }).click()
   await reportTracks(page, [audio('English', 'en', true)])
   const options = [audio('English', 'en', true), audio('Tamil', 'ta')]
   await reportTracks(page, options)
-  const select = page.getByLabel('Available Audio Languages', { exact: true })
-  await expect(select).toHaveValue('ta')
-  await select.selectOption('en')
+  const select = page.getByRole('group', { name: 'Available Audio Languages' })
+  await expect(select.getByRole('status')).toContainText('Tamil (தமிழ்) requested')
+  await select.getByRole('button', { name: 'English' }).click()
   await reportTracks(page, [options[0], audio('Tamil', 'tam')])
-  await expect(select).toHaveValue('en')
+  await expect(select.getByRole('button', { name: 'English' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
 })
 test('quality controls use available provider values and leave audio intact', async ({ page }) => {
   await openMovie(page)
   await expect(page).toHaveTitle('delta')
   await page.getByRole('button', { name: 'Watch', exact: true }).click()
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click()
   await expect(page.getByLabel('Video quality')).toHaveCount(0)
   await page.getByRole('button', { name: 'Try another source' }).click()
   const frame = await reportTracks(page, [audio('Tamil', 'ta', true)])
@@ -175,10 +185,56 @@ test('quality controls use available provider values and leave audio intact', as
       { type: 'mobile-option', option: 'quality', value: 2 },
       { type: 'mobile-option', option: 'sourceQuality', value: 'full' },
     ])
-  await expect(page.getByText(/Available Audio Languages · Tamil/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /Tamil/ })).toBeVisible()
   await panel([levels[1]])
   await expect(quality).toHaveCount(0)
   await expect(page.locator('.videoQuality')).toContainText('360p')
   await page.getByRole('button', { name: 'Try another source' }).click()
   await expect(page.locator('.videoQuality')).toContainText('Check player settings')
+})
+test('an unavailable direct language link does not fetch an unverified player', async ({
+  page,
+}) => {
+  let attempts = 0
+  await page.route('**/api/playback?*', (r) => {
+    attempts++
+    return r.abort()
+  })
+  await page.goto('/movie/949229?play=1&audio=ta')
+  await expect(page.locator('.playback [role=alert]')).toContainText(
+    'requested audio is unavailable',
+  )
+  await expect(page.locator('iframe')).toHaveCount(0)
+  expect(attempts).toBe(0)
+})
+test('a reused track index cannot silently change selected Tamil to English', async ({ page }) => {
+  await openMovie(page)
+  await page.getByRole('button', { name: 'Watch', exact: true }).click()
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click()
+  await page.getByRole('button', { name: 'Try another source' }).click()
+  await reportTracks(page, [audio('Tamil', '0', true), audio('English', '1')])
+  const buttons = page.getByRole('group', { name: 'Available Audio Languages' })
+  await buttons.getByRole('button', { name: /Tamil/ }).click()
+  await reportTracks(page, [audio('English', '0', true)])
+  await expect(buttons.getByRole('status')).toContainText('no longer available')
+  await expect(buttons.getByRole('button', { name: 'English' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
+})
+
+test('original English and Tamil subtitles never imply a playable audio track', async ({
+  page,
+}) => {
+  await page.route('https://vidsrc.io/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: 'Player' }),
+  )
+  await page.goto('/movie/693134')
+  await expect(page.locator('.originalLanguage strong')).toHaveText('English')
+  await page.getByLabel('Preferred subtitles').selectOption('ta')
+  await page.getByRole('button', { name: 'Watch', exact: true }).click()
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click()
+  await expect(page.getByText(fallback)).toHaveCount(0)
+  await expect(page.locator('.originalLanguage strong')).toHaveText('English')
+  await expect(page.locator('.languageButtons')).toHaveCount(0)
 })

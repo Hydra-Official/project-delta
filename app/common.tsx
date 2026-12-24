@@ -44,3 +44,43 @@ export function Metadata({ x }: { x: Item }) {
     </div>
   )
 }
+
+export function AudioBadges({ x, href }: { x: Item; href: string }) {
+  const labels = x.audioLabels,
+    codes = x.audioCodes
+  if (
+    x.type !== 'movie' ||
+    !labels?.length ||
+    !codes ||
+    codes.length !== labels.length ||
+    !x.audioChecked ||
+    Date.now() - x.audioChecked > 300000
+  )
+    return null
+  return (
+    <div
+      className="audioBadges"
+      role="group"
+      aria-label={'Available Audio Languages for ' + x.title}
+    >
+      {labels.slice(0, 2).map((label, i) => (
+        <a
+          key={codes[i]}
+          href={href + '&play=1&audio=' + encodeURIComponent(codes[i])}
+          aria-label={'Play ' + x.title + ' in ' + label}
+        >
+          {label.split(' (')[0]}
+        </a>
+      ))}
+      {labels.length > 2 && (
+        <a
+          href={href}
+          title={labels.slice(2).join(', ')}
+          aria-label={'More languages for ' + x.title}
+        >
+          +{labels.length - 2}
+        </a>
+      )}
+    </div>
+  )
+}

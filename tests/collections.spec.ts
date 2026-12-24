@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   )
   await mockCollections(page)
 })
-test('all collections, desktop arrows, Tamil spotlight and trailer link', async ({ page }) => {
+test('all collections, desktop arrows, Tamil spotlight and full movie link', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   await expect(page.locator('.movieRow')).toHaveCount(16)
@@ -16,11 +16,9 @@ test('all collections, desktop arrows, Tamil spotlight and trailer link', async 
     await expect(
       page.getByRole('button', { name: 'View all ' + section.title, exact: true }),
     ).toBeVisible()
+  await expect(page.getByRole('button', { name: /^(Archive|Audiobooks)$/ })).toHaveCount(0)
   await expect(page.getByText('Tamil spotlight')).toBeVisible()
-  await expect(page.getByText('Watch Trailer', { exact: true })).toHaveAttribute(
-    'href',
-    /trailer=1/,
-  )
+  await expect(page.getByText('Watch Movie', { exact: true })).toHaveAttribute('href', /play=1$/)
   const row = page.getByRole('region', { name: 'Trending', exact: true })
   const track = row.locator('.movieTrack')
   await row.getByLabel('Next Trending movies').click()
@@ -28,8 +26,9 @@ test('all collections, desktop arrows, Tamil spotlight and trailer link', async 
   const dubbed = page.getByRole('region', { name: 'Tamil Dubbed', exact: true })
   await expect(dubbed.locator('article')).toHaveCount(0)
   await expect(dubbed).toContainText('No verified Tamil-dubbed')
-  await page.getByText('Watch Trailer', { exact: true }).click()
-  await expect(page.locator('iframe')).toHaveAttribute('src', /youtube-nocookie/)
+  await page.getByText('Watch Movie', { exact: true }).click()
+  await expect(page.locator('iframe')).toHaveAttribute('src', /vidsrc.io\/embed\/movie/)
+  await expect(page.getByText('View on TMDB')).toHaveCount(0)
 })
 test('global filters, paginated collection, reload and back navigation', async ({ page }) => {
   await page.goto('/')
@@ -128,8 +127,8 @@ test('provider settings and video paging are accessible on mobile', async ({ pag
   await expect(page.locator('article.videos')).toHaveCount(3)
   await page.getByLabel('Settings and About delta').click()
   await page.getByRole('link', { name: 'Provider settings' }).click()
-  await expect(page.locator('.providers li')).toHaveCount(10)
-  for (const name of ['MovieBox', 'Castle', 'AnimeSalt', 'ReAnime', 'Ravok']) {
+  await expect(page.locator('.providers li')).toHaveCount(12)
+  for (const name of ['Watchmode', 'MovieBox', 'Castle', 'AnimeSalt', 'ReAnime', 'Ravok']) {
     await expect(page.locator('.providers li').filter({ hasText: name })).toContainText('Disabled')
   }
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(360)

@@ -37,7 +37,7 @@ import {
   regions,
   uid,
 } from '../lib/model'
-import { Logo, Save, Metadata } from './common'
+import { AudioBadges, Logo, Save, Metadata } from './common'
 import { useShelf } from './storage'
 import Content from './content'
 import MovieBrowse from './movie-browse'
@@ -203,7 +203,7 @@ export default function Hub() {
       ctrl.abort()
     }
   }, [ready, q, region, lang, tab, library, revision, genre, year, browsingMovies, page, s.cursor])
-  function path(x: Item, trailer = false) {
+  function path(x: Item, play = false) {
     return (
       '/' +
       x.type +
@@ -213,7 +213,7 @@ export default function Hub() {
       region +
       '&from=' +
       encodeURIComponent(homeUrl(s)) +
-      (trailer ? '&play=1&trailer=1' : '')
+      (play ? '&play=1' : '')
     )
   }
   function open(x: Item) {
@@ -252,6 +252,7 @@ export default function Hub() {
                 {x.type || x.embed ? 'Watch' : 'Open in Provider'} <ArrowRight size={13} />
               </span>
             </button>
+            {x.type === 'movie' && <AudioBadges x={x} href={path(x)} />}
             <Save x={x} />
           </article>
         ))}
@@ -397,7 +398,7 @@ export default function Hub() {
           />
           {!text && (
             <span className="hint">
-              {library ? 'Search your library' : 'Search movies, anime, videos…'}
+              {library ? 'Search your library' : 'Search all categories…'}
             </span>
           )}
           {text ? (

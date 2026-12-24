@@ -18,12 +18,13 @@ function audioLabel(track: VidBoltOption) {
 export default function VidBoltPlayer({ url, onFailure }: { url: string; onFailure: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
-  const manual = useRef<string | undefined>(undefined)
+  const manual = useRef<VidBoltOption | undefined>(undefined)
   const lastPreference = useRef<string | undefined>(undefined)
   const [qualities, setQualities] = useState<VidBoltOption[]>([])
   const [quality, setQuality] = useState('')
   const [tracks, setTracks] = useState<VidBoltOption[]>([])
   const [selected, setSelected] = useState('')
+  const [pending, setPending] = useState('')
   const [settings, setSettings] = useState<VidBoltOption[]>([])
   const [group, setGroup] = useState('')
   const origin = new URL(url).origin
@@ -41,7 +42,12 @@ export default function VidBoltPlayer({ url, onFailure }: { url: string; onFailu
       const panel = vidBoltPanel(event.data)
       if (!panel) return
 
-      const available = panel.options.filter((row) => row.option === 'audio')
+      const available = panel.options.filter(
+        (row) =>
+          row.option === 'audio' &&
+          String(row.value).trim() !== '' &&
+          !/^(unknown|default|auto|track ?\d+|audio ?\d+)$/i.test(row.label.trim()),
+      )
       // A panel can describe just one group. Keep the other controls intact.
       if (panel.reportsQuality) {
         const levels = panel.options.filter(isQuality)
@@ -50,16 +56,34 @@ export default function VidBoltPlayer({ url, onFailure }: { url: string; onFailu
         setQuality(current ? qualityKey(current) : '')
       }
       if (panel.reportsAudio) {
-        setTracks(available)
+        setTracks([...available].sort((a, b) => Number(isTamil(b)) - Number(isTamil(a))))
+        setPending('')
         const current = available.find((row) => row.selected)
-        if (!available.some((t) => String(t.value) === manual.current)) manual.current = undefined
+        const withdrawn =
+          manual.current !== undefined &&
+          !available.some(
+            (t) => t.value === manual.current?.value && t.label === manual.current.label,
+          )
+        if (withdrawn)
+          setPending('Your selected audio is no longer available. Choose another track.')
         const preferred = preferredTrack(available)
         const key = preferred ? String(preferred.value) : undefined
         const shouldSelect = manual.current === undefined && key !== lastPreference.current
         lastPreference.current = key
         const track = shouldSelect ? preferred : current
-        setSelected(track ? String(track.value) : '')
-        if (shouldSelect && track && track !== current && available.length > 1) {
+        setSelected(current ? String(current.value) : '')
+        if (!withdrawn && manual.current && current?.value !== manual.current.value)
+          setPending('The player has not confirmed the requested audio. Check the player settings.')
+        if (
+          !manual.current &&
+          preferred &&
+          isTamil(preferred) &&
+          current !== preferred &&
+          !shouldSelect
+        )
+          setPending('The player has not confirmed Tamil audio. Check the player settings.')
+        if (shouldSelect && track && track !== current) {
+          setPending(audioLabel(track) + ' requested. Check audio inside the player.')
           frame.current?.contentWindow?.postMessage(
             { type: 'mobile-option', option: 'audio', value: track.value },
             origin,
@@ -92,35 +116,32 @@ export default function VidBoltPlayer({ url, onFailure }: { url: string; onFailu
   function chooseAudio(value: string) {
     const track = tracks.find((row) => String(row.value) === value)
     if (track) {
-      manual.current = value
+      manual.current = track
       apply(track)
-      setSelected(value)
+      setPending(audioLabel(track) + ' requested. Check audio inside the player.')
     }
   }
 
   function audioControl() {
-    if (tracks.length === 0) return <p>Audio languages available inside player</p>
-    if (tracks.length === 1) return <p>Available Audio Languages · {audioLabel(tracks[0])}</p>
+    if (tracks.length === 0) return pending ? <p role="alert">{pending}</p> : null
     return (
-      <label>
-        Available Audio Languages
-        <select
-          aria-label="Available Audio Languages"
-          value={selected}
-          onChange={(event) => chooseAudio(event.target.value)}
-        >
-          {!selected && (
-            <option value="" disabled>
-              Select audio
-            </option>
-          )}
-          {tracks.map((track) => (
-            <option key={track.value} value={track.value}>
-              {audioLabel(track)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="languageButtons" role="group" aria-label="Available Audio Languages">
+        <strong>Available Audio Languages</strong>
+        {tracks.map((track) => (
+          <button
+            key={track.value}
+            className="soft"
+            aria-pressed={!pending && String(track.value) === selected}
+            onClick={() => {
+              chooseAudio(String(track.value))
+              dialog.current?.close()
+            }}
+          >
+            {audioLabel(track)}
+          </button>
+        ))}
+        {pending && <p role="status">{pending}</p>}
+      </div>
     )
   }
 
@@ -174,26 +195,7 @@ export default function VidBoltPlayer({ url, onFailure }: { url: string; onFailu
             ))}
           </div>
           {settings.some((row) => row.group === group && row.option === 'audio') ? (
-            <div className="audioPreference">
-              {tracks.length < 2 ? (
-                audioControl()
-              ) : (
-                <div className="actions">
-                  {tracks.map((row) => (
-                    <button
-                      className={String(row.value) === selected ? 'primary' : 'soft'}
-                      key={row.value}
-                      onClick={() => {
-                        chooseAudio(String(row.value))
-                        dialog.current?.close()
-                      }}
-                    >
-                      {audioLabel(row)}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <div className="audioPreference">{audioControl()}</div>
           ) : (
             <div className="actions">
               {settings
@@ -214,6 +216,7 @@ export default function VidBoltPlayer({ url, onFailure }: { url: string; onFailu
                         setQuality('')
                         setTracks([])
                         setSelected('')
+                        setPending('')
                         manual.current = undefined
                         lastPreference.current = undefined
                       }

@@ -50,6 +50,9 @@ export type Item = {
   sub: string
   image?: string
   lang?: string
+  audioLabels?: string[]
+  audioCodes?: string[]
+  audioChecked?: number
   aliases?: string
   rating?: string
   type?: 'movie' | 'tv'

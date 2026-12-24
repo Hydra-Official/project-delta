@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, Info, Play, TrendingUp, Star } from 'lucide-react'
 import { Filters, Item } from '../lib/model'
 import { movieGenres, MoviePage, SectionId, movieSections } from '../lib/movie-sections'
-import { Metadata, Save } from './common'
+import { AudioBadges, Metadata, Save } from './common'
 
 type Props = {
   toolbar: React.ReactNode
@@ -12,7 +12,7 @@ type Props = {
   section: SectionId | ''
   page: number
   navigate: (section: SectionId | '', page?: number) => void
-  moviePath: (item: Item, trailer?: boolean) => string
+  moviePath: (item: Item, play?: boolean) => string
 }
 export function MovieCards({ items, moviePath }: { items: Item[]; moviePath: Props['moviePath'] }) {
   return (
@@ -44,6 +44,7 @@ export function MovieCards({ items, moviePath }: { items: Item[]; moviePath: Pro
             <b>{item.title}</b>
             <small>{[item.year, item.lang?.toUpperCase()].filter(Boolean).join(' • ')}</small>
           </a>
+          <AudioBadges x={item} href={moviePath(item)} />
           <Save x={item} />
         </article>
       ))}
@@ -259,7 +260,7 @@ export default function MovieBrowse({
               <div className="actions">
                 <a className="primary" href={moviePath(hero, true)}>
                   <Play size={18} fill="currentColor" />
-                  Watch Trailer
+                  Watch Movie
                 </a>
                 <a className="soft" href={moviePath(hero)}>
                   <Info size={18} />

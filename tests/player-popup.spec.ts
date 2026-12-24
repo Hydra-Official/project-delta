@@ -15,6 +15,7 @@ test('VidBolt cannot open tabs or redirect delta', async ({ page }) => {
   await page.goto('/movie/949229')
   const movieUrl = page.url()
   await page.getByRole('button', { name: 'Watch', exact: true }).click()
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click()
   await page.getByRole('button', { name: 'Try another source' }).click()
   const player = page.frameLocator('iframe[title="VidBolt player"]')
   // Chromium can discard a pointer event while the cross-origin frame settles.
@@ -45,6 +46,7 @@ test('VidSrc opens directly and keeps subtitle selection when switching players'
   )
   await page.goto('/movie/949229')
   await page.getByRole('button', { name: 'Watch', exact: true }).click()
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click()
   const frame = page.getByTitle('VidSrc player')
   await expect(frame).toBeVisible()
   await expect(frame).not.toHaveAttribute('sandbox')
@@ -81,4 +83,35 @@ test('no working player offers retry without opening a trailer', async ({ page }
   await expect(page.locator('.playback').getByRole('alert')).toContainText('No player')
   await expect(page.locator('iframe')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
+})
+
+test('Watch fills a mobile viewport and exits without replacing the player', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('https://vidsrc.io/**', (r) => r.fulfill({ body: 'Player' }))
+  await page.goto('/movie/949229')
+  await page.getByRole('button', { name: 'Watch', exact: true }).click()
+  const frame = page.getByTitle('VidSrc player')
+  await expect(page.locator('.playback:fullscreen')).toBeVisible()
+  await expect(frame).toBeVisible()
+  await expect.poll(() => frame.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 })
+  await expect(
+    page.getByText(/Playback audio is unverified|may open ad tabs|Where to watch in/),
+  ).toHaveCount(0)
+  await frame.evaluate((el) => el.setAttribute('data-playing', 'yes'))
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click()
+  await expect(frame).toHaveAttribute('data-playing', 'yes')
+  await expect(page.getByLabel('Preferred subtitles')).toBeVisible()
+})
+
+test('Watch stays inline if fullscreen is denied', async ({ page }) => {
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = async () => {
+      throw new Error('Denied')
+    }
+  })
+  await page.route('https://vidsrc.io/**', (r) => r.fulfill({ body: 'Player' }))
+  await page.goto('/movie/949229')
+  await page.getByRole('button', { name: 'Watch', exact: true }).click()
+  await expect(page.getByTitle('VidSrc player')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Exit fullscreen' })).toBeHidden()
 })

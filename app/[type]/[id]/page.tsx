@@ -1,3 +1,5 @@
+import { watchmode } from '../../../lib/providers/watchmode'
+import { verifiedEditions } from '../../../lib/providers/editions'
 import { regions } from '../../../lib/model'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, ExternalLink } from 'lucide-react'
@@ -5,6 +7,11 @@ import { Logo, Metadata, Save } from '../../common'
 import { detail } from '../../../lib/providers/tmdb'
 import Player from './player'
 import { playbackSources } from '../../../lib/providers/registry'
+const languageNames = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' })
+function originalLanguage(code?: string) {
+  if (!code || !/^[a-z]{2,3}$/i.test(code) || ['xx', 'und', 'zxx'].includes(code)) return
+  return code === 'ta' ? 'Tamil (தமிழ்)' : languageNames.of(code)
+}
 export default async function Page({
   params,
   searchParams,
@@ -20,11 +27,13 @@ export default async function Page({
     episode = positive(p.episode)
   const path = type + '/' + id + (type === 'tv' ? '/' + season + '/' + episode : '')
   const region = Object.hasOwn(regions, p.region) ? p.region : 'IN'
-  const [{ item: x, demo, availability }, extras] = await Promise.all([
-    detail(type, id, region),
+  const [{ item, demo }, extras, editions, streaming] = await Promise.all([
+    detail(type, id),
     playbackSources(path, region),
+    verifiedEditions(path),
+    watchmode(type, id, region),
   ])
-  if (!x)
+  if (!item)
     return (
       <main>
         <Logo />
@@ -33,6 +42,15 @@ export default async function Page({
         <a href="/">Return home</a>
       </main>
     )
+  const x =
+    type === 'movie' && editions.length
+      ? {
+          ...item,
+          audioLabels: editions.map((e) => e.label),
+          audioCodes: editions.map((e) => e.code),
+          audioChecked: Date.now(),
+        }
+      : item
   return (
     <>
       <header>
@@ -53,13 +71,6 @@ export default async function Page({
             <p>{x.overview}</p>
             <div className="actions">
               <Save x={x} />
-              <a
-                href={'https://www.themoviedb.org/' + type + '/' + id}
-                target="_blank"
-                rel="noreferrer"
-              >
-                View on TMDB <ExternalLink size={16} />
-              </a>
             </div>
           </div>
         </section>
@@ -79,6 +90,9 @@ export default async function Page({
         <Player
           key={path}
           x={x}
+          originalLanguage={originalLanguage(x.lang)}
+          editions={editions}
+          requestedAudio={typeof p.audio === 'string' ? p.audio : undefined}
           extras={extras}
           path={path}
           hasSrc={process.env.VIDSRC_BASE_URL !== 'off'}
@@ -86,21 +100,28 @@ export default async function Page({
           play={p.play === '1'}
           initialTrailer={p.trailer === '1'}
         />
-        {availability?.link && (
-          <section className="availability">
-            <h2>Where to watch in {regions[region as keyof typeof regions]}</h2>
-            {availability.free?.length ? (
-              <p>Free on {availability.free.map((v) => v.provider_name).join(', ')}</p>
-            ) : null}
-            {availability.flatrate?.length ? (
-              <p>Subscription on {availability.flatrate.map((v) => v.provider_name).join(', ')}</p>
-            ) : null}
+        {streaming && (
+          <section className="availability" aria-label="Watchmode">
             <div className="actions">
-              <a className="soft" href={availability.link} target="_blank" rel="noreferrer">
-                See options on TMDB <ExternalLink size={16} />
-              </a>
-              <small>Availability data from JustWatch</small>
+              {streaming.offers.map((offer) => (
+                <a
+                  className="soft"
+                  key={offer.url + offer.access}
+                  href={offer.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {offer.name} · {offer.access} <ExternalLink size={16} />
+                </a>
+              ))}
             </div>
+            {streaming.note && <p>{streaming.note}</p>}
+            <small>
+              Streaming links by{' '}
+              <a href="https://www.watchmode.com/" target="_blank" rel="noreferrer">
+                Watchmode
+              </a>
+            </small>
           </section>
         )}
       </main>

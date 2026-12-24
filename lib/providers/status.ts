@@ -1,3 +1,5 @@
+import { watchmodeEnabled, checkWatchmode } from './watchmode'
+import { editionsEnabled, verifiedEditions } from './editions'
 import { defaults } from '../model'
 import { extensions } from './registry'
 import { checkTmdb } from './tmdb'
@@ -41,6 +43,7 @@ export async function providerStatus() {
       live,
       process.env.TMDB_READ_TOKEN || process.env.TMDB_API_KEY ? checkTmdb : undefined,
     ),
+    inspect('Watchmode', 'Regional streaming links', watchmodeEnabled, checkWatchmode),
     inspect('AniList', 'Anime catalog', live, async () => !(await anilist(defaults)).demo),
     inspect(
       'YouTube',
@@ -77,6 +80,12 @@ export async function providerStatus() {
         /<video\b|<iframe\b|vidbolt/i.test(await r.text())
       )
     }),
+    inspect(
+      'Jesus Film Project',
+      'Publisher audio editions via Mux',
+      editionsEnabled,
+      async () => (await verifiedEditions('movie/45139')).length > 0,
+    ),
     ...extensions.map((p) =>
       inspect(
         p.name,

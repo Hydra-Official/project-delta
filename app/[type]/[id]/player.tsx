@@ -1,22 +1,27 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Play, RefreshCw } from 'lucide-react'
+import { Minimize, Play, RefreshCw } from 'lucide-react'
 import { youtubeEmbed } from '../../../lib/providers/links'
 import { vidSrcPlayback } from '../../../lib/providers/playback'
 import type { Source } from '../../../lib/providers/select-player'
 import type { Item } from '../../../lib/model'
 import { record } from '../../storage'
 import VidBoltPlayer from './vidbolt-player'
+import EditionPlayer from './edition-player'
+import type { Edition } from '../../../lib/providers/editions'
 import { PlaybackFrame } from '../../playback-frame'
 
-type Mode = 'idle' | 'checking' | 'movie' | 'trailer' | 'failed'
+type Mode = 'edition' | 'idle' | 'checking' | 'movie' | 'trailer' | 'failed'
 export default function Player({
   x,
   path,
   hasSrc,
   hasBolt,
   extras,
+  editions,
+  originalLanguage,
+  requestedAudio,
   play,
   initialTrailer = false,
 }: {
@@ -25,15 +30,33 @@ export default function Player({
   hasSrc: boolean
   hasBolt: boolean
   extras: Source[]
+  editions: Edition[]
+  originalLanguage?: string
+  requestedAudio?: string
   play: boolean
   initialTrailer?: boolean
 }) {
   const panel = useRef<HTMLElement>(null)
+  const position = useRef(0)
+  const requested = requestedAudio ? editions.find((e) => e.code === requestedAudio) : editions[0]
+  const [edition, setEdition] = useState<Edition | undefined>(requested)
+  const [missingAudio, setMissingAudio] = useState(Boolean(requestedAudio && !requested))
   const [sub, setSub] = useState('')
-  const [mode, setMode] = useState<Mode>(initialTrailer ? 'trailer' : play ? 'checking' : 'idle')
+  const [mode, setMode] = useState<Mode>(
+    initialTrailer
+      ? 'trailer'
+      : missingAudio
+        ? 'idle'
+        : play
+          ? edition
+            ? 'edition'
+            : 'checking'
+          : 'idle',
+  )
   const [source, setSource] = useState<Source>()
   const [skip, setSkip] = useState<string[]>([])
   const count = Number(hasSrc) + Number(hasBolt) + extras.length
+  const direct = mode === 'edition'
   const movie = mode === 'movie'
   const trailer = mode === 'trailer'
   const checking = mode === 'checking'
@@ -74,6 +97,31 @@ export default function Player({
     if (url) record(x)
   }, [url, x])
 
+  function exitFullscreen() {
+    if (panel.current && document.fullscreenElement === panel.current)
+      void document.exitFullscreen().catch(() => {})
+  }
+  useEffect(() => {
+    if (mode === 'failed') exitFullscreen()
+  }, [mode])
+
+  function startPlayback() {
+    // The browser requires a user gesture before the asynchronous source lookup.
+    const element = panel.current
+    if (element && document.fullscreenEnabled) {
+      void element
+        .requestFullscreen()
+        .then(() => {
+          if (element.querySelector('[data-playback-error]')) exitFullscreen()
+        })
+        .catch(showPlayer)
+    } else showPlayer()
+    if (!movie && !direct) {
+      if (edition) chooseAudio(edition)
+      else watch()
+    }
+  }
+
   function showPlayer() {
     panel.current?.querySelector('iframe')?.scrollIntoView({
       block: 'nearest',
@@ -81,10 +129,21 @@ export default function Player({
     })
   }
   useLayoutEffect(() => {
-    if (movie && matchMedia('(max-width: 800px)').matches) showPlayer()
-  }, [movie])
+    if ((movie || direct) && (play || matchMedia('(max-width: 800px)').matches)) showPlayer()
+  }, [movie, direct, edition, play])
+
+  function chooseAudio(item: Edition) {
+    if (direct && item === edition) {
+      showPlayer()
+      return
+    }
+    setMissingAudio(false)
+    setEdition(item)
+    setMode('edition')
+  }
 
   function watch(excluded: string[] = []) {
+    setMissingAudio(false)
     setSkip(excluded)
     setMode('checking')
   }
@@ -98,20 +157,10 @@ export default function Player({
   return (
     <section ref={panel} className="playback">
       <div className="actions">
-        {count > 0 && (
-          <button
-            className="primary"
-            disabled={checking}
-            onClick={() => (movie ? showPlayer() : watch())}
-          >
+        {!missingAudio && (count > 0 || edition) && (
+          <button className="primary" disabled={checking} onClick={startPlayback}>
             <Play size={17} fill="currentColor" />
             {checking ? 'Finding a player…' : mode === 'failed' ? 'Retry' : 'Watch'}
-          </button>
-        )}
-        {x.trailer && (
-          <button className="soft" onClick={() => setMode('trailer')}>
-            <Play size={17} fill="currentColor" />
-            Watch trailer
           </button>
         )}
         {movie && source && count > 1 && (
@@ -120,7 +169,7 @@ export default function Player({
             Try another source
           </button>
         )}
-        {((mode === 'idle' && hasSrc) || (movie && src)) && (
+        {((mode === 'idle' && hasSrc && !edition) || (movie && src)) && (
           <select
             aria-label="Preferred subtitles"
             value={sub}
@@ -132,26 +181,75 @@ export default function Player({
           </select>
         )}
       </div>
+      <button className="exitFullscreen" aria-label="Exit fullscreen" onClick={exitFullscreen}>
+        <Minimize size={20} />
+      </button>
+      {originalLanguage && (
+        <div className="originalLanguage">
+          Original language <strong>{originalLanguage}</strong>
+        </div>
+      )}
+      {mode === 'idle' && !editions.length && !missingAudio && count > 0 && (
+        <p>Audio options depend on the player.</p>
+      )}
+      {missingAudio && (
+        <p role="alert">The requested audio is unavailable. Playback has not started.</p>
+      )}
+      {editions.length > 0 && (
+        <div role="group" aria-label="Available Audio Languages" className="languageButtons">
+          <strong>Available Audio Languages</strong>
+          {editions.map((item) => (
+            <button
+              key={item.url}
+              className="soft"
+              aria-pressed={direct && edition === item}
+              onClick={() => chooseAudio(item)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {(edition || missingAudio) && count > 0 && (
+        <button
+          className="standardSource"
+          onClick={() => {
+            setEdition(undefined)
+            watch()
+          }}
+        >
+          Use standard player · Audio unverified
+        </button>
+      )}
+      {direct && edition && (
+        <EditionPlayer
+          key={edition.url}
+          edition={edition}
+          position={position}
+          failed={() => setMode('failed')}
+          playing={() => record(x)}
+        />
+      )}
       {checking && (
         <p role="status">
           {skip.length ? 'Trying another source…' : 'Checking available players…'}
         </p>
       )}
-      {mode === 'failed' && <p role="alert">No player is available right now. Please try again.</p>}
-      {!count && <p>Full playback unavailable for this title.</p>}
+      {mode === 'failed' && (
+        <p role="alert" data-playback-error>
+          {edition
+            ? edition.label + ' playback failed. Retry or choose another language.'
+            : 'No player is available right now. Please try again.'}
+        </p>
+      )}
+      {!count && !edition && <p>Full playback unavailable for this title.</p>}
       {trailer && !x.trailer && <p>No supported trailer is available for this title.</p>}
       {movie && source?.name !== 'VidBolt' && (
-        <>
-          <div className="videoQuality">
-            Video quality{' '}
-            <span>
-              {source?.maxQuality ? 'Up to ' + source.maxQuality : 'Check player settings'}
-            </span>
-          </div>
-          <p>Audio languages available inside player</p>
-        </>
+        <div className="videoQuality">
+          Video quality{' '}
+          <span>{source?.maxQuality ? 'Up to ' + source.maxQuality : 'Check player settings'}</span>
+        </div>
       )}
-      {movie && src && <p>This player may open ad tabs.</p>}
       {url &&
         (movie && source?.name === 'VidBolt' ? (
           <VidBoltPlayer key={url} url={url} onFailure={failed} />

@@ -1,3 +1,4 @@
+import { labelMovies } from '../../../../lib/providers/editions'
 import { filters, Kind, kinds } from '../../../../lib/model'
 import { movies } from '../../../../lib/providers/tmdb'
 import { anilist } from '../../../../lib/providers/anilist'
@@ -25,5 +26,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
       hasNext: result.items.length > page * size,
     }
   }
-  return Response.json(await catalog(kind as Kind, f, page, primary))
+  const data = await catalog(kind as Kind, f, page, primary)
+  return Response.json(kind === 'movies' ? await labelMovies(data) : data)
 }

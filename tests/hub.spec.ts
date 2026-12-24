@@ -20,6 +20,7 @@ test('search, details, players and persistent library', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Dune: Part Two' })).toBeVisible()
   await expect(page.getByText('Soundtrack', { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Watch', exact: true }).click()
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click()
   await expect(page.locator('iframe')).toHaveAttribute(
     'src',
     'https://vidsrc.io/embed/movie/693134?autoplay=1',
@@ -31,8 +32,7 @@ test('search, details, players and persistent library', async ({ page }) => {
     'src',
     'https://vidbolt.xyz/movie/693134?mobileSheets=true',
   )
-  await page.getByText('Watch trailer').click()
-  await expect(page.locator('iframe')).toHaveAttribute('src', /youtube-nocookie/)
+  await expect(page.getByText('Watch trailer')).toHaveCount(0)
   await page.getByText('Back to browse').click()
   await page.getByText('My Library').click()
   await page.reload()
@@ -83,6 +83,7 @@ test('TV episode and alternate, slide change and unavailable title', async ({ pa
   await page.getByText('Load episode').click()
   await expect(page).toHaveURL(/episode=3/)
   await page.getByRole('button', { name: 'Watch', exact: true }).click()
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click()
   await expect(page.locator('iframe')).toHaveAttribute('src', /embed\/tv\/66732\/2\/3/)
   await page.getByRole('button', { name: 'Try another source' }).click()
   await expect(page.locator('iframe')).toHaveAttribute(

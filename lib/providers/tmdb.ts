@@ -1,3 +1,4 @@
+import { dubbedIds, labelMovies } from './editions'
 import { films } from '../films'
 import { Data, Filters, Item, samples } from '../model'
 import { movieSections, MoviePage, SectionId } from '../movie-sections'
@@ -107,17 +108,11 @@ export async function movies(f: Filters, page = 1): Promise<Data> {
       : undefined,
   }
 }
-type Availability = {
-  link: string
-  free?: { provider_name: string }[]
-  flatrate?: { provider_name: string }[]
-}
-export async function detail(type: string, id: string, region: string) {
+export async function detail(type: string, id: string) {
   if (configured) {
     try {
-      const data = await tmdb(type + '/' + id, { append_to_response: 'videos,watch/providers' })
-      const availability: Availability | undefined = data['watch/providers']?.results?.[region]
-      return { item: map(data, type === 'tv' ? 'tv' : 'movie'), demo: false, availability }
+      const data = await tmdb(type + '/' + id, { append_to_response: 'videos' })
+      return { item: map(data, type === 'tv' ? 'tv' : 'movie'), demo: false }
     } catch {
       /* use a bundled entry when available */
     }
@@ -125,7 +120,6 @@ export async function detail(type: string, id: string, region: string) {
   return {
     item: films.find((x) => x.type === type && x.id === id),
     demo: true,
-    availability: undefined,
   }
 }
 
@@ -166,7 +160,29 @@ export function discoverParameters(section: SectionId, f: Filters, page: number,
   return args
 }
 export async function discoverMovies(section: SectionId, f: Filters, page = 1): Promise<MoviePage> {
-  if (section === 'tamil-dubbed') return verifiedTamilCatalog(f, page)
+  if (section === 'tamil-dubbed') {
+    const result = await verifiedTamilCatalog(f, page)
+    if (!configured || result.status !== 'unverified') return result
+    const titles = await Promise.all(dubbedIds().map((id) => detail('movie', id)))
+    const { items } = await labelMovies({
+      items: titles.flatMap((t) => (t.item && !t.demo ? [t.item] : [])),
+    })
+    const confirmed = items.filter((x) => x.audioCodes?.includes('ta'))
+    if (!confirmed.length) return result
+    const filtered = confirmed.filter(
+      (x) =>
+        (!f.lang || f.lang === 'ta') &&
+        (!f.year || f.year === x.year) &&
+        (!f.genre || x.genreIds?.includes(Number(f.genre))),
+    )
+    return {
+      items: filtered.slice((page - 1) * 20, page * 20),
+      page,
+      totalPages: Math.ceil(filtered.length / 20),
+      totalResults: filtered.length,
+      status: 'ok',
+    }
+  }
   const empty = { items: [], page, totalPages: 0, totalResults: 0 }
   if (!configured)
     return {

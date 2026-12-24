@@ -18,7 +18,7 @@ test('input validation and script-preserving search', () => {
     year: '',
   })
 })
-test('TMDB movie results survive TV failure and match regional details', async () => {
+test('TMDB movie results survive TV failure and retain trailers', async () => {
   const { movies, detail } = await import('../lib/providers/tmdb')
   const leo = {
     id: 949229,
@@ -35,20 +35,17 @@ test('TMDB movie results survive TV failure and match regional details', async (
       assert.equal(u.searchParams.get('query'), 'லியோ')
       return Response.json({ results: [leo, { ...leo, original_language: 'en' }] })
     }
+    assert.equal(u.searchParams.get('append_to_response'), 'videos')
     return Response.json({
       ...leo,
       videos: { results: [{ type: 'Trailer', site: 'YouTube', key: 'example' }] },
-      'watch/providers': {
-        results: { IN: { link: 'https://example.org', flatrate: [{ provider_name: 'Test' }] } },
-      },
     })
   }
   const data = await movies({ ...defaults, q: 'லியோ', lang: 'ta' })
   assert.equal(data.items.length, 1)
   assert.ok(!data.demo && data.note)
-  const item = await detail('movie', '949229', 'IN')
+  const item = await detail('movie', '949229')
   assert.equal(item.item?.trailer, 'example')
-  assert.equal(item.availability?.flatrate?.[0].provider_name, 'Test')
 })
 test('YouTube embed filters', async () => {
   const { youtube } = await import('../lib/providers/youtube')
@@ -287,4 +284,24 @@ test('VidSrc quality is scoped to the exact movie or episode', async () => {
   assert.equal((await vidSrc('movie/66732')).maxQuality, '720p')
   info.quality = 'unknown'
   assert.equal((await vidSrc('movie/66732')).maxQuality, undefined)
+})
+test('only exact publisher editions with accessible audio and video receive badges', async () => {
+  const { verifiedEditions, labelMovies } = await import('../lib/providers/editions')
+  let calls = 0
+  globalThis.fetch = async () => {
+    calls++
+    if (calls % 6 === 1) return new Response(null, { status: 403 })
+    if (calls % 6 === 2) return new Response('not a manifest')
+    return new Response('#EXTM3U\n#EXT-X-STREAM-INF:CODECS="mp4a.40.2,avc1",RESOLUTION=1280x720\n')
+  }
+  assert.deepEqual(await verifiedEditions('tv/45139/1/1'), [])
+  assert.equal(calls, 0)
+  const { items } = await labelMovies<{ items: import('../lib/model').Item[] }>({
+    items: [
+      { kind: 'movies', type: 'movie', title: 'Jesus', id: '45139', sub: '', lang: 'ta' },
+      { kind: 'movies', type: 'movie', title: 'Other', id: '1', sub: '', lang: 'ta' },
+    ],
+  })
+  assert.deepEqual(items[0].audioLabels, ['Hindi', 'Telugu', 'Malayalam', 'Kannada'])
+  assert.equal(items[1].audioLabels, undefined)
 })

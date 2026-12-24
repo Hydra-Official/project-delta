@@ -1513,6 +1513,7 @@ body:has(dialog[open]) {
   width: fit-content;
   margin-top: 20px;
 }
+.originalLanguage,
 .videoQuality {
   display: flex;
   align-items: center;
@@ -1520,6 +1521,10 @@ body:has(dialog[open]) {
   gap: 10px;
   margin-top: 16px;
   font-size: 14px;
+}
+.originalLanguage strong {
+  color: var(--cyan);
+  font-weight: 600;
 }
 .videoQuality span,
 .videoQuality select {
@@ -1530,4 +1535,94 @@ body:has(dialog[open]) {
   padding: 8px 12px;
   font-size: 13px;
   font-weight: 600;
+}
+.languageButtons,
+.audioBadges {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 16px;
+}
+.languageButtons strong,
+.languageButtons p {
+  flex-basis: 100%;
+  font-size: 14px;
+}
+.languageButtons .soft {
+  border-radius: 22px;
+  padding: 0 16px;
+  min-height: 42px;
+  height: auto;
+}
+.languageButtons .soft[aria-pressed='true'] {
+  color: var(--cyan);
+  border-color: var(--cyan);
+  background: #00d8ff15;
+}
+.audioBadges {
+  margin: 8px 0;
+  gap: 4px;
+}
+.audioBadges a:hover,
+.audioBadges a:focus-visible {
+  background: var(--cyan);
+  color: var(--bg);
+}
+.audioBadges a {
+  min-height: 30px;
+  color: var(--cyan);
+  background: #00d8ff14;
+  border-radius: 6px;
+  font-size: 11px;
+  padding: 3px 5px;
+}
+.standardSource {
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.standardSource:hover {
+  color: var(--cyan);
+}
+
+.tabs {
+  flex-wrap: wrap;
+}
+.exitFullscreen {
+  display: none;
+}
+.playback:fullscreen {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  margin: 0;
+  background: #000;
+  border: none;
+  border-radius: 0;
+}
+.playback:fullscreen > :not(.screen, .exitFullscreen, dialog, [role='status'], [role='alert']),
+.playback:fullscreen:has(.screen) > [role='status'] {
+  display: none;
+}
+.playback:fullscreen > .screen {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+}
+.playback:fullscreen .exitFullscreen {
+  position: absolute;
+  z-index: 2;
+  right: max(12px, env(safe-area-inset-right));
+  top: max(12px, env(safe-area-inset-top));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: white;
+  background: #0009;
 }
